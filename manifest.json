@@ -1,0 +1,59 @@
+{
+  "manifest_version": 3,
+  "name": "ClipView - 웹 영상 크롭 & 멀티 PiP 뷰어",
+  "version": "1.0.0",
+  "description": "유튜브, 치지직, 트위치 등 웹 영상에서 원하는 영역만 잘라서 플레이어에 꽉 차게 보거나 여러 크롭 영역을 합쳐 PiP 창으로 시청하세요.",
+  "permissions": [
+    "storage",
+    "activeTab"
+  ],
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_popup": "popup/popup.html",
+    "default_title": "ClipView - 웹 영상 크롭 & PiP",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "options_ui": {
+    "page": "options/options.html",
+    "open_in_tab": true
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "commands": {
+    "activate-picker": {
+      "suggested_key": {
+        "default": "Alt+Shift+C"
+      },
+      "description": "영상 선택 및 크롭 모드 시작"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "all_frames": true,
+      "run_at": "document_idle",
+      "css": [
+        "content/content.css"
+      ],
+      "js": [
+        "shared/constants.js",
+        "content/picker.js",
+        "content/crop-editor.js",
+        "content/renderer.js",
+        "content/pip-manager.js",
+        "content/content.js"
+      ]
+    }
+  ]
+}

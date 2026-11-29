@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ClipView 설정 & PiP 레이아웃 스튜디오</title>
+  <link rel="stylesheet" href="options.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <img src="../icons/icon48.png" alt="ClipView" class="brand-logo" />
+        <div>
+          <h1>ClipView 설정</h1>
+          <p class="brand-sub">영상 선택 단축키 · 멀티 크롭 PiP 레이아웃 스튜디오</p>
+        </div>
+      </div>
+
+      <nav class="tabs">
+        <button class="tab-btn is-active" data-tab="studio">🎨 PiP 레이아웃 스튜디오</button>
+        <button class="tab-btn" data-tab="shortcuts">⌨️ 단축키 & 일반 설정</button>
+        <button class="tab-btn" data-tab="presets">💾 저장된 사이트 프리셋</button>
+      </nav>
+
+      <div class="status-pill" id="saveStatus">자동 저장됨</div>
+    </header>
+
+    <!-- Tab 1: PiP Layout Studio -->
+    <main id="tab-studio" class="tab-panel is-active">
+      <div class="studio-toolbar">
+        <div class="tool-group">
+          <span class="tool-label">PiP 창 비율/크기</span>
+          <select id="pipAspectPreset" class="input-select">
+            <option value="800x450">16:9 기본 (800×450)</option>
+            <option value="450x800">9:16 세로 (450×800)</option>
+            <option value="800x600">4:3 클래식 (800×600)</option>
+            <option value="640x640">1:1 정사각 (640×640)</option>
+            <option value="945x405">21:9 와이드 (945×405)</option>
+            <option value="custom">사용자 지정</option>
+          </select>
+          <div class="dim-inputs">
+            <input type="number" id="canvasWidthInput" class="input-num" min="200" max="2560" step="10" />
+            <span>×</span>
+            <input type="number" id="canvasHeightInput" class="input-num" min="200" max="2560" step="10" />
+          </div>
+          <label class="color-field" title="PiP 배경색">
+            <span>배경</span>
+            <input type="color" id="bgColorInput" value="#0b0d14" />
+          </label>
+          <label class="check-field">
+            <input type="checkbox" id="snapGridCheck" checked />
+            <span>자석 스냅</span>
+          </label>
+        </div>
+
+        <div class="tool-group">
+          <span class="tool-label">자동 배치</span>
+          <button class="btn-sm" data-auto="horizontal">나란히</button>
+          <button class="btn-sm" data-auto="vertical">위아래</button>
+          <button class="btn-sm" data-auto="grid">그리드</button>
+          <button class="btn-sm" data-auto="pip-corner">메인+서브</button>
+          <button class="btn-sm accent" id="btnOpenPipFromStudio">통합 PiP 창 띄우기</button>
+          <button class="btn-sm primary" id="btnSaveCurrentPreset">현재 배치 저장</button>
+        </div>
+      </div>
+
+      <div class="studio-body">
+        <aside class="crop-sidebar">
+          <div class="sidebar-head">
+            <h2>불러온 크롭 창 목록</h2>
+            <button id="btnReloadSession" class="btn-xs" title="최근 크롭 세션 다시 불러오기">새로고침</button>
+          </div>
+          <div id="sourceInfo" class="source-info">연결된 영상 없음</div>
+          <div id="cropItemsList" class="crop-items-list"></div>
+        </aside>
+
+        <section class="stage-area">
+          <div id="stageWrapper" class="stage-wrapper">
+            <div id="pipStage" class="pip-stage">
+              <div class="stage-grid-overlay"></div>
+              <div id="pipTilesLayer" class="pip-tiles-layer"></div>
+            </div>
+          </div>
+          <div class="stage-footer">
+            <span>드래그하여 위치 이동 · 모서리/변 핸들로 크기 조절 · 수정 즉시 열린 PiP 창과 플레이어에 실시간 반영됩니다.</span>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- Tab 2: Shortcuts & General Settings -->
+    <main id="tab-shortcuts" class="tab-panel">
+      <div class="settings-container">
+        <section class="settings-card">
+          <h2>단축키 설정</h2>
+          <p class="card-desc">원하는 입력란을 클릭한 뒤 사용할 키 조합(예: Alt+C, Ctrl+Shift+V, F8)을 누르세요.</p>
+
+          <div class="shortcut-row">
+            <div class="shortcut-info">
+              <strong>영상 선택 & 크롭 시작</strong>
+              <span>웹페이지에서 크롭할 영상을 마우스로 선택하는 모드를 켭니다.</span>
+            </div>
+            <div class="shortcut-control">
+              <button class="shortcut-recorder" data-key="pickerShortcut">Alt+Shift+C</button>
+              <button class="btn-xs" data-reset-key="pickerShortcut">기본값</button>
+            </div>
+          </div>
+
+          <div class="shortcut-row">
+            <div class="shortcut-info">
+              <strong>PiP 창 열기 / 닫기</strong>
+              <span>설정한 크롭/멀티 레이아웃을 항상 위 PiP 창으로 띄웁니다.</span>
+            </div>
+            <div class="shortcut-control">
+              <button class="shortcut-recorder" data-key="pipShortcut">Alt+Shift+P</button>
+              <button class="btn-xs" data-reset-key="pipShortcut">기본값</button>
+            </div>
+          </div>
+
+          <div class="shortcut-row">
+            <div class="shortcut-info">
+              <strong>크롭 해제 (원본 복귀)</strong>
+              <span>현재 적용 중인 크롭 및 PiP 뷰어를 모두 닫고 원본으로 돌아갑니다.</span>
+            </div>
+            <div class="shortcut-control">
+              <button class="shortcut-recorder" data-key="resetShortcut">Alt+Shift+R</button>
+              <button class="btn-xs" data-reset-key="resetShortcut">기본값</button>
+            </div>
+          </div>
+
+          <div class="chrome-shortcut-note">
+            <span>브라우저 주소창이나 확장 프로그램 포커스 밖에서도 동작하는 크롬 전역 단축키를 바꾸려면:</span>
+            <button id="btnChromeShortcuts" class="btn-sm">크롬 단축키 설정 열기</button>
+          </div>
+        </section>
+
+        <section class="settings-card">
+          <h2>시청 및 플레이어 동작 설정</h2>
+
+          <div class="setting-row">
+            <div class="shortcut-info">
+              <strong>단일 크롭 기본 맞춤 방식</strong>
+              <span>원래 영상 플레이어 자리에서 1개 영역을 확대해 볼 때의 화면 비율 처리</span>
+            </div>
+            <select id="defaultFitModeSelect" class="input-select">
+              <option value="contain">비율 유지 전체 보기 (잘림 없음)</option>
+              <option value="cover">플레이어 영역 꽉 채우기</option>
+            </select>
+          </div>
+
+          <div class="setting-row">
+            <div class="shortcut-info">
+              <strong>플레이어 위 빠른 컨트롤 버튼 표시 (선택)</strong>
+              <span>기본값은 꺼져 있으며 확장 프로그램 아이콘 팝업에서 조작합니다. 켜면 영상 우측 상단에 보조 버튼이 표시됩니다.</span>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="showControlPillCheck" />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="setting-row">
+            <div class="shortcut-info">
+              <strong>저장된 사이트 프리셋 자동 불러오기</strong>
+              <span>영상을 선택할 때 이전에 같은 채널/페이지에 저장한 크롭 영역이 있으면 자동으로 불러옵니다.</span>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="autoLoadSitePresetCheck" checked />
+              <span class="slider"></span>
+            </label>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- Tab 3: Saved Site Presets -->
+    <main id="tab-presets" class="tab-panel">
+      <div class="settings-container">
+        <section class="settings-card">
+          <div class="sidebar-head">
+            <div>
+              <h2>저장된 사이트 / 방송 프리셋</h2>
+              <p class="card-desc">저장해 둔 크롭 영역과 PiP 레이아웃을 불러와 수정하거나 삭제할 수 있습니다.</p>
+            </div>
+          </div>
+          <div id="presetsList" class="presets-list"></div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script src="../shared/constants.js"></script>
+  <script src="options.js"></script>
+</body>
+</html>
