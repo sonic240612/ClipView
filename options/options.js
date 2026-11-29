@@ -64,18 +64,38 @@
     const syncData = await chrome.storage.sync.get(['settings']);
     settings = { ...Shared.DEFAULT_SETTINGS, ...(syncData.settings || {}) };
 
-    const localData = await chrome.storage.local.get(['tabSessions', 'studioLayout', 'activeSession']);
-    tabSessions = localData.tabSessions || {};
+    const localData = await chrome.storage.local.get(['tabSessions', 'studioLayout']);
+    tabSessions = { ...(localData.tabSessions || {}) };
+    await chrome.storage.local.remove('activeSession');
 
-    // Backward compatibility if only legacy activeSession exists
-    if (Object.keys(tabSessions).length === 0 && localData.activeSession?.crops?.length) {
-      const legacy = localData.activeSession;
-      const sid = legacy.sourceId || `${legacy.tabId || 'legacy'}_0`;
-      tabSessions[sid] = { ...legacy, sourceId: sid };
+    // Prune any stale tabSessions whose tab was closed or refreshed with no active crops
+    let pruned = false;
+    for (const [sid, sess] of Object.entries(tabSessions)) {
+      if (typeof sess.tabId !== 'number') continue;
+      let alive = false;
+      try {
+        const state = await chrome.tabs.sendMessage(
+          sess.tabId,
+          { type: 'GET_STATE' },
+          { frameId: sess.frameId || 0 }
+        );
+        if (state && state.ok && (state.isCropping || state.cropsCount > 0)) {
+          alive = true;
+        }
+      } catch {
+        alive = false;
+      }
+      if (!alive) {
+        delete tabSessions[sid];
+        pruned = true;
+      }
     }
 
     const entries = getOrderedEntries();
     studioLayout = Shared.syncLayoutWithEntries(entries, localData.studioLayout || null);
+    if (pruned) {
+      await chrome.storage.local.set({ tabSessions, studioLayout });
+    }
 
     if (entries.length > 0) {
       if (!selectedCropId || !entries.some((e) => e.crop.id === selectedCropId)) {

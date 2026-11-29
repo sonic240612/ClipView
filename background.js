@@ -51,6 +51,7 @@ chrome.tabs.onRemoved.addListener((tabId) => {
       const studioLayout = ClipViewShared.syncLayoutWithEntries(entries, data.studioLayout);
       await chrome.storage.local.set({ tabSessions, studioLayout });
     }
+    await chrome.storage.local.remove('activeSession');
   });
 });
 
@@ -101,9 +102,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
       await chrome.storage.local.set({
         tabSessions,
-        studioLayout,
-        activeSession: tabSessions[incoming.sourceId]
+        studioLayout
       });
+      await chrome.storage.local.remove('activeSession');
       sendResponse({ ok: true, studioLayout });
     });
     return true;
@@ -119,6 +120,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const entries = ClipViewShared.flattenTabSessions(tabSessions);
       const studioLayout = ClipViewShared.syncLayoutWithEntries(entries, data.studioLayout);
       await chrome.storage.local.set({ tabSessions, studioLayout });
+      await chrome.storage.local.remove('activeSession');
       sendResponse({ ok: true, studioLayout });
     });
     return true;

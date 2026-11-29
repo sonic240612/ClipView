@@ -37,6 +37,8 @@
         this.frameId = res?.frameId ?? 0;
         if (this.tabId !== null) {
           this.sourceId = `${this.tabId}_${this.frameId}`;
+          // Clear any stale session left over from before this page loaded/refreshed
+          this._safeSendMessage({ type: 'REMOVE_TAB_SESSION', sourceId: this.sourceId });
         }
       } catch {}
 
