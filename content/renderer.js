@@ -166,6 +166,7 @@
 
       this.canvas = null;
       this.ctx = null;
+      this.mountContainer = null;
       this.pill = null;
       this.parentModifiedPos = null;
       this.prevParentPosition = '';
@@ -210,13 +211,25 @@
       if (typeof ResizeObserver !== 'undefined') {
         this.resizeObserver = new ResizeObserver(this._syncGeometry);
         this.resizeObserver.observe(this.video);
-        if (this.video.parentElement) {
-          this.resizeObserver.observe(this.video.parentElement);
+        if (this.mountContainer) {
+          this.resizeObserver.observe(this.mountContainer);
         }
       }
       window.addEventListener('resize', this._syncGeometry, true);
       document.addEventListener('fullscreenchange', this._onFullscreenChange, true);
 
+      if (this.ctx && this.canvas) {
+        drawCropsFrame({
+          ctx: this.ctx,
+          canvasWidth: this.canvas.width,
+          canvasHeight: this.canvas.height,
+          sourceVideo: this.video,
+          crops: this.crops,
+          pipLayout: this.pipLayout,
+          focusIndex: this.focusIndex,
+          fitMode: this.fitMode
+        });
+      }
       this._scheduleNextFrame();
     }
 
@@ -288,33 +301,66 @@
         this.pill.remove();
         this.pill = null;
       }
+      this.mountContainer = null;
       this.video = null;
     }
 
-    _mountCanvas() {
-      const parent = this.video.parentElement;
-      if (!parent) return;
+    _resolveMountTarget() {
+      const vRect = this.video.getBoundingClientRect();
+      let container = this.video.parentElement;
+      let anchor = this.video;
 
-      const parentStyle = window.getComputedStyle(parent);
-      if (parentStyle.position === 'static') {
-        this.parentModifiedPos = parent;
-        this.prevParentPosition = parent.style.position || '';
-        parent.style.position = 'relative';
+      // Walk past zero-height / display:contents wrappers (e.g., ci.me Video.js/IVS tech wrapper)
+      // so we never turn a 0px-tall wrapper into a relative containing block and collapse <video>.
+      while (
+        container &&
+        container !== document.body &&
+        container !== document.documentElement
+      ) {
+        const cs = window.getComputedStyle(container);
+        const cRect = container.getBoundingClientRect();
+        const isCollapsed =
+          cs.display === 'contents' ||
+          cRect.width < Math.max(10, vRect.width * 0.5) ||
+          cRect.height < Math.max(10, vRect.height * 0.5);
+
+        if (!isCollapsed) break;
+        anchor = container;
+        container = container.parentElement;
       }
 
-      // If parent contains no player controls, isolate its stacking context so our canvas
+      if (!container) {
+        container = document.body || document.documentElement;
+        anchor = container.lastElementChild || this.video;
+      }
+      return { container, anchor };
+    }
+
+    _mountCanvas() {
+      const { container, anchor } = this._resolveMountTarget();
+      if (!container) return;
+
+      this.mountContainer = container;
+      const containerStyle = window.getComputedStyle(container);
+      if (containerStyle.position === 'static') {
+        this.parentModifiedPos = container;
+        this.prevParentPosition = container.style.position || '';
+        container.style.position = 'relative';
+      }
+
+      // If container has no player controls, isolate its stacking context so our canvas
       // never paints above sibling control layers (fixes Chzzk & Twitch player UI visibility).
-      const hasUiInsideParent = Boolean(
-        parent.querySelector('button, [role="button"], [role="slider"], input')
+      const hasUiInsideContainer = Boolean(
+        container.querySelector('button, [role="button"], [role="slider"], input')
       );
       const isVideoWrapper =
-        parent !== document.body &&
-        parent !== document.documentElement &&
-        !hasUiInsideParent;
-      if (isVideoWrapper && parentStyle.isolation !== 'isolate') {
-        this.parentModifiedIso = parent;
-        this.prevParentIsolation = parent.style.isolation || '';
-        parent.style.isolation = 'isolate';
+        container !== document.body &&
+        container !== document.documentElement &&
+        !hasUiInsideContainer;
+      if (isVideoWrapper && containerStyle.isolation !== 'isolate') {
+        this.parentModifiedIso = container;
+        this.prevParentIsolation = container.style.isolation || '';
+        container.style.isolation = 'isolate';
       }
 
       const canvas = document.createElement('canvas');
@@ -324,7 +370,11 @@
         canvas.style.zIndex = videoStyle.zIndex;
       }
 
-      this.video.after(canvas);
+      if (anchor && anchor.parentElement === container) {
+        anchor.after(canvas);
+      } else {
+        container.appendChild(canvas);
+      }
       this.video.classList.add('clipview-source-hidden');
 
       this.canvas = canvas;
@@ -407,27 +457,27 @@
 
     _syncGeometry() {
       if (!this.active || !this.video || !this.canvas) return;
-      const parent = this.video.parentElement;
-      if (!parent) return;
+      const container = this.mountContainer || this.video.parentElement;
+      if (!container) return;
 
       const vRect = this.video.getBoundingClientRect();
-      const pRect = parent.getBoundingClientRect();
-      const useParentBox =
-        parent !== document.body &&
-        parent !== document.documentElement &&
-        pRect.width >= vRect.width * 0.9 &&
-        pRect.height >= vRect.height * 0.9 &&
-        pRect.height <= vRect.height * 1.45;
+      const cRect = container.getBoundingClientRect();
+      const useContainerBox =
+        container !== document.body &&
+        container !== document.documentElement &&
+        cRect.width >= vRect.width * 0.9 &&
+        cRect.height >= vRect.height * 0.9 &&
+        cRect.height <= vRect.height * 1.45;
 
       let cssLeft, cssTop, cssW, cssH;
-      if (useParentBox) {
+      if (useContainerBox) {
         cssLeft = 0;
         cssTop = 0;
-        cssW = pRect.width;
-        cssH = pRect.height;
+        cssW = cRect.width;
+        cssH = cRect.height;
       } else {
-        cssLeft = vRect.left - pRect.left;
-        cssTop = vRect.top - pRect.top;
+        cssLeft = vRect.left - cRect.left;
+        cssTop = vRect.top - cRect.top;
         cssW = vRect.width;
         cssH = vRect.height;
       }
@@ -446,7 +496,7 @@
       }
 
       if (this.pill) {
-        const anchorRect = useParentBox ? pRect : vRect;
+        const anchorRect = useContainerBox ? cRect : vRect;
         if (anchorRect.width < 10 || anchorRect.height < 10) {
           this.pill.style.display = 'none';
         } else {

@@ -21,6 +21,14 @@
     if (rect.width < 32 || rect.height < 32) return false;
     const style = window.getComputedStyle(video);
     if (style.display === 'none' || style.visibility === 'hidden') return false;
+    if (!video.classList.contains('clipview-source-hidden')) {
+      if (parseFloat(style.opacity) === 0) return false;
+      let p = video.parentElement;
+      for (let i = 0; i < 3 && p; i++) {
+        if (parseFloat(window.getComputedStyle(p).opacity) === 0) return false;
+        p = p.parentElement;
+      }
+    }
     if (rect.bottom < 0 || rect.right < 0 || rect.top > window.innerHeight || rect.left > window.innerWidth) {
       return false;
     }

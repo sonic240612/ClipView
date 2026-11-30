@@ -7,6 +7,35 @@ function enqueueStorageTask(fn) {
   return storageQueue;
 }
 
+const CONTENT_CSS_FILES = ['content/content.css'];
+const CONTENT_JS_FILES = [
+  'shared/constants.js',
+  'content/picker.js',
+  'content/crop-editor.js',
+  'content/renderer.js',
+  'content/pip-manager.js',
+  'content/content.js'
+];
+
+async function ensureInjected(tabId) {
+  try {
+    const res = await chrome.tabs.sendMessage(tabId, { type: 'PING_CLIPVIEW' });
+    if (res && res.ok) return true;
+  } catch {
+    // Not injected yet
+  }
+
+  await chrome.scripting.insertCSS({
+    target: { tabId, allFrames: true },
+    files: CONTENT_CSS_FILES
+  });
+  await chrome.scripting.executeScript({
+    target: { tabId, allFrames: true },
+    files: CONTENT_JS_FILES
+  });
+  return true;
+}
+
 chrome.runtime.onInstalled.addListener(async () => {
   const existing = await chrome.storage.sync.get(['settings']);
   if (!existing.settings) {
@@ -26,8 +55,12 @@ chrome.runtime.onInstalled.addListener(async () => {
 chrome.commands.onCommand.addListener(async (command) => {
   if (command === 'activate-picker') {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    if (tab && tab.id) {
-      chrome.tabs.sendMessage(tab.id, { type: 'ACTIVATE_PICKER' }).catch(() => {});
+    if (!tab || !tab.id) return;
+    try {
+      await ensureInjected(tab.id);
+      await chrome.tabs.sendMessage(tab.id, { type: 'ACTIVATE_PICKER' });
+    } catch {
+      // Restricted pages (chrome://, Chrome Web Store, etc.)
     }
   }
 });
@@ -57,6 +90,19 @@ chrome.tabs.onRemoved.addListener((tabId) => {
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (!message || !message.type) return false;
+
+  if (message.type === 'INJECT_AND_SEND') {
+    const { tabId, payload } = message;
+    if (typeof tabId !== 'number') {
+      sendResponse({ ok: false, error: 'Missing tabId' });
+      return false;
+    }
+    ensureInjected(tabId)
+      .then(() => chrome.tabs.sendMessage(tabId, payload))
+      .then((res) => sendResponse({ ok: true, response: res }))
+      .catch((err) => sendResponse({ ok: false, error: String(err) }));
+    return true;
+  }
 
   if (message.type === 'OPEN_OPTIONS') {
     chrome.runtime.openOptionsPage();
@@ -144,7 +190,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message.type === 'RTC_TO_VIEWER') {
-    // Broadcast to extension pages (options/pip viewer will filter by streamSessionId)
     chrome.runtime.sendMessage({
       type: 'RTC_FROM_SOURCE',
       sourceTabId: sender.tab?.id,

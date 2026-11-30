@@ -31,6 +31,20 @@
     }
   }
 
+  async function injectAndSendToTab(payload) {
+    if (!activeTab || !activeTab.id) return null;
+    try {
+      const res = await chrome.runtime.sendMessage({
+        type: 'INJECT_AND_SEND',
+        tabId: activeTab.id,
+        payload
+      });
+      return res?.ok ? res.response : null;
+    } catch {
+      return null;
+    }
+  }
+
   async function refreshState() {
     if (!activeTab) return;
     const state = await sendToTab({ type: 'GET_STATE' });
@@ -104,8 +118,12 @@
   }
 
   document.getElementById('btnStartPicker').addEventListener('click', async () => {
-    await sendToTab({ type: 'ACTIVATE_PICKER' });
-    window.close();
+    const res = await injectAndSendToTab({ type: 'ACTIVATE_PICKER' });
+    if (res && res.ok) {
+      window.close();
+    } else {
+      alert('이 페이지(브라우저 내부 설정 페이지 등)에서는 영상 선택을 실행할 수 없습니다.');
+    }
   });
 
   document.getElementById('btnEditCrops').addEventListener('click', async () => {
@@ -154,7 +172,7 @@
     const localData = await chrome.storage.local.get(['sitePresets']);
     const preset = localData.sitePresets?.[key];
     if (preset) {
-      await sendToTab({ type: 'APPLY_PRESET', preset });
+      await injectAndSendToTab({ type: 'APPLY_PRESET', preset });
       window.close();
     }
   });

@@ -29,19 +29,6 @@
     }
 
     async _init() {
-      await this._loadSettings();
-
-      try {
-        const res = await chrome.runtime.sendMessage({ type: 'GET_TAB_INFO' });
-        this.tabId = res?.tabId ?? null;
-        this.frameId = res?.frameId ?? 0;
-        if (this.tabId !== null) {
-          this.sourceId = `${this.tabId}_${this.frameId}`;
-          // Clear any stale session left over from before this page loaded/refreshed
-          this._safeSendMessage({ type: 'REMOVE_TAB_SESSION', sourceId: this.sourceId });
-        }
-      } catch {}
-
       window.addEventListener('keydown', (e) => this._onKeyDown(e), true);
       window.addEventListener('beforeunload', () => this._cleanupOnUnload());
 
@@ -81,6 +68,19 @@
           }
         }
       });
+
+      await this._loadSettings();
+
+      try {
+        const res = await chrome.runtime.sendMessage({ type: 'GET_TAB_INFO' });
+        this.tabId = res?.tabId ?? null;
+        this.frameId = res?.frameId ?? 0;
+        if (this.tabId !== null) {
+          this.sourceId = `${this.tabId}_${this.frameId}`;
+          // Clear any stale session left over from before this page loaded/refreshed
+          this._safeSendMessage({ type: 'REMOVE_TAB_SESSION', sourceId: this.sourceId });
+        }
+      } catch {}
     }
 
     _safeSendMessage(msg) {
@@ -444,6 +444,12 @@
 
       const isActiveFrame = Boolean(this.activeVideo || this.renderer.active);
       const isTopFrame = window.top === window.self;
+
+      if (msg.type === 'PING_CLIPVIEW') {
+        if (!isTopFrame && !isActiveFrame) return false;
+        sendResponse({ ok: true });
+        return false;
+      }
 
       if (msg.type === 'RTC_FROM_VIEWER') {
         this._handleRtcFromViewer(msg.payload)

@@ -5,7 +5,8 @@
   "description": "유튜브, 치지직, 트위치 등 웹 영상에서 원하는 영역만 잘라서 플레이어에 꽉 차게 보거나 여러 크롭 영역을 합쳐 PiP 창으로 시청하세요.",
   "permissions": [
     "storage",
-    "activeTab"
+    "activeTab",
+    "scripting"
   ],
   "icons": {
     "16": "icons/icon16.png",
