@@ -49,9 +49,16 @@
       ],
       "js": [
         "shared/constants.js",
+        "shared/utils.js",
+        "shared/geometry.js",
+        "shared/layout-engine.js",
+        "shared/canvas-compositor.js",
+        "shared/pip-window-shell.js",
         "content/picker.js",
+        "content/crop-math.js",
         "content/crop-editor.js",
         "content/renderer.js",
+        "content/rtc-sender.js",
         "content/pip-manager.js",
         "content/content.js"
       ]

@@ -1,5 +1,11 @@
+/**
+ * Layer 3 — Video Discovery & Interactive Picker Overlay.
+ * Depends on: ClipViewConstants.
+ */
 (function (global) {
   'use strict';
+
+  const C = global.ClipViewConstants;
 
   function collectVideos(root = document, result = []) {
     const videos = root.querySelectorAll('video');
@@ -18,13 +24,14 @@
 
   function isVisibleVideo(video) {
     const rect = video.getBoundingClientRect();
-    if (rect.width < 32 || rect.height < 32) return false;
+    const minPx = C.PICKER_CONFIG.MIN_VIDEO_PX;
+    if (rect.width < minPx || rect.height < minPx) return false;
     const style = window.getComputedStyle(video);
     if (style.display === 'none' || style.visibility === 'hidden') return false;
     if (!video.classList.contains('clipview-source-hidden')) {
       if (parseFloat(style.opacity) === 0) return false;
       let p = video.parentElement;
-      for (let i = 0; i < 3 && p; i++) {
+      for (let i = 0; i < C.PICKER_CONFIG.MAX_OPACITY_ANCESTORS && p; i++) {
         if (parseFloat(window.getComputedStyle(p).opacity) === 0) return false;
         p = p.parentElement;
       }
